@@ -1097,12 +1097,12 @@ export function TimelineCanvas({
             </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 4 }}>
               {tooltip.level !== undefined && (
-                <span style={{ color: '#38bdf8' }} className="mono">
+                <span style={{ color: 'var(--accent)' }} className="mono">
                   {tooltip.level}%
                 </span>
               )}
               {tooltip.chargeMah !== undefined && (
-                <span style={{ color: '#f59e0b' }} className="mono">
+                <span style={{ color: 'var(--warning)' }} className="mono">
                   {Math.round(tooltip.chargeMah)} mAh
                 </span>
               )}
@@ -1110,9 +1110,9 @@ export function TimelineCanvas({
                 <span
                   className="badge"
                   style={{
-                    color: '#22c55e',
-                    borderColor: 'rgba(34, 197, 94, 0.4)',
-                    background: 'rgba(34, 197, 94, 0.12)',
+                    color: 'var(--md-on-ok-container)',
+                    borderColor: 'var(--ok)',
+                    background: 'var(--md-ok-container)',
                   }}
                 >
                   Charging
@@ -1135,7 +1135,7 @@ export function TimelineCanvas({
                 className="mono"
                 style={{
                   fontSize: 11,
-                  color: '#cbd5e1',
+                  color: 'var(--text-muted)',
                   wordBreak: 'break-all',
                 }}
               >

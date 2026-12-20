@@ -289,6 +289,65 @@ describe('toPlainActionCards', () => {
     expect(withGcmCards.find((c) => c.id === 'screen-waker')?.title).toContain('Snapchat');
     expect(withGcmCards.find((c) => c.id === 'stale-wakelock-timer')?.targetTab).toBe('wakelocks');
   });
+
+  it('derives stale-wakelock-timer lock name and actual asleep % instead of hardcoding AudioMix/94%', () => {
+    const bundle = makeMinimalBundle();
+    bundle.batteryStats.partialWakeLocks = [
+      { uid: 'u0a285', name: 'SyncLoop', durationMs: 13 * 3600_000, count: 0, runningForMs: 13.5 * 3600_000 },
+    ];
+    bundle.findings = [
+      { id: 'stale-wakelock-timer', severity: 'info', title: 'Stale timer', evidence: 'SyncLoop running for 13.5h', recommendation: 'Reboot' },
+    ];
+    const overnight = makeOvernight(1.2, 7);
+    // 18% CPU awake -> 82% asleep
+    overnight.stateDurationsMs.running = 0.18 * overnight.durationMs;
+    const cards = toPlainActionCards(bundle, overnight);
+    const stale = cards[0];
+    expect(stale.plainSummary).toContain('SyncLoop');
+    expect(stale.plainSummary).toContain('82%');
+    expect(stale.plainSummary).not.toContain('94%');
+    expect(stale.plainSummary.toLowerCase()).not.toContain('audio');
+  });
+
+  it('aggregates overnight-poller counts per UID and excludes GMS keyed under numeric UID', () => {
+    const bundle = makeMinimalBundle();
+    bundle.uidPackages = {
+      '10137': ['com.google.android.gms'],
+      u0a290: ['com.instagram.android'],
+      u0a322: ['com.life360.android.safetymapd'],
+    };
+    bundle.findings = [
+      { id: 'overnight-poller', severity: 'warning', title: 'Frequent poller', evidence: 'Life360', recommendation: 'Restrict' },
+    ];
+    const overnight = makeOvernight(1.5, 9);
+    overnight.wakeLocks = [
+      { uid: 'u0a137', name: 'GCM_READ', count: 60 }, // GMS (numeric-keyed) must be ignored
+      { uid: 'u0a290', name: 'SingleTag', count: 15 }, // 15 total
+      { uid: 'u0a322', name: 'TagA', count: 10 },
+      { uid: 'u0a322', name: 'TagB', count: 10 },
+      { uid: 'u0a322', name: 'TagC', count: 10 }, // 30 total -> true top poller!
+    ];
+    const cards = toPlainActionCards(bundle, overnight);
+    expect(cards[0].title).toContain('Life360');
+    expect(cards[0].plainSummary).toContain('30 times');
+  });
+
+  it('tailors radio-config-hints actionStep to only the conditions that actually triggered', () => {
+    const bundle = makeMinimalBundle();
+    bundle.batteryStats.summary.cellularOosPct = 12.5;
+    bundle.deviceConfig = {
+      has5gNr: false,
+      hasEmptyDsdsSlot: false,
+      rawValues: {},
+    };
+    bundle.findings = [
+      { id: 'radio-config-hints', severity: 'info', title: 'Radio hints', evidence: '12.5% OOS', recommendation: 'Check signal' },
+    ];
+    const cards = toPlainActionCards(bundle, null);
+    expect(cards[0].actionStep).not.toMatch(/5G/i);
+    expect(cards[0].actionStep).not.toMatch(/second SIM/i);
+    expect(cards[0].actionStep).toMatch(/signal|Wi-Fi Calling|Airplane/i);
+  });
 });
 
 describe('getDemoFiles', () => {

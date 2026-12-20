@@ -321,18 +321,38 @@ export function toPlainActionCards(
         };
       }
       case 'overnight-poller': {
-        const topPoll = overnight?.wakeLocks.find(
-          (w) => w.uid.startsWith('u0a') && !(bundle.uidPackages[w.uid] ?? []).includes('com.google.android.gms'),
-        );
-        const appName = topPoll
-          ? resolveFriendlyAppName(topPoll.uid, bundle.uidPackages).name
+        const isGmsUid = (uid: string): boolean => {
+          const direct = bundle.uidPackages[uid] ?? [];
+          if (direct.includes('com.google.android.gms')) return true;
+          const m = /^u0a(\d+)$/.exec(uid);
+          if (m) {
+            const numeric = String(10000 + Number(m[1]));
+            if ((bundle.uidPackages[numeric] ?? []).includes('com.google.android.gms')) return true;
+          }
+          return false;
+        };
+        const countsByUid = new Map<string, number>();
+        for (const w of overnight?.wakeLocks ?? []) {
+          if (!w.uid.startsWith('u0a') || isGmsUid(w.uid)) continue;
+          countsByUid.set(w.uid, (countsByUid.get(w.uid) ?? 0) + w.count);
+        }
+        let topUid: string | null = null;
+        let topCount = 0;
+        for (const [uid, count] of countsByUid.entries()) {
+          if (count > topCount) {
+            topUid = uid;
+            topCount = count;
+          }
+        }
+        const appName = topUid
+          ? resolveFriendlyAppName(topUid, bundle.uidPackages).name
           : 'A background app';
         return {
           id: f.id,
           severity: f.severity,
           title: `${appName} checked in repeatedly overnight`,
-          plainSummary: topPoll
-            ? `${appName} woke your phone ${topPoll.count} times during sleep to run background checks.`
+          plainSummary: topUid
+            ? `${appName} woke your phone ${topCount} times during sleep to run background checks.`
             : f.evidence,
           actionStep: `Set ${appName} to Restricted battery usage (Settings → Apps → ${appName} → App battery usage) or disable its sleep/background tracking.`,
           targetTab: 'wakelocks',
@@ -348,26 +368,64 @@ export function toPlainActionCards(
             'Turn Wi-Fi off when away from known networks, and disable "Wi-Fi scanning" under Settings → Location → Location services.',
           targetTab: 'window',
         };
-      case 'stale-wakelock-timer':
+      case 'stale-wakelock-timer': {
+        const { summary, partialWakeLocks } = bundle.batteryStats;
+        const staleLocks = partialWakeLocks.filter(
+          (w) =>
+            w.runningForMs !== undefined &&
+            summary.screenOffMs > 0 &&
+            w.runningForMs >= 0.9 * summary.screenOffMs,
+        );
+        const lockNames = Array.from(new Set(staleLocks.map((w) => w.name))).slice(0, 2);
+        let asleepPct: number | null = null;
+        if (overnight && overnight.durationMs > 0) {
+          asleepPct = Math.max(
+            0,
+            Math.min(100, Math.round((1 - overnight.stateDurationsMs.running / overnight.durationMs) * 100)),
+          );
+        } else if (summary.screenOffMs > 0) {
+          asleepPct = Math.max(
+            0,
+            Math.min(100, Math.round((1 - summary.screenOffUptimeMs / summary.screenOffMs) * 100)),
+          );
+        }
+        const plainSummary =
+          lockNames.length > 0 && asleepPct !== null
+            ? `Android reported a stuck timer (${lockNames.join(', ')}), but your CPU was actually asleep ${asleepPct}% of the time — this is a harmless stats glitch.`
+            : f.evidence;
         return {
           id: f.id,
           severity: 'info',
           title: 'Stuck battery timer (not actually draining your CPU)',
-          plainSummary:
-            'Android reported a stuck audio timer for the whole night, but your CPU was actually asleep 94%+ of the time — this is a harmless stats glitch.',
+          plainSummary,
           actionStep: 'Restart your phone once to clear the stuck battery counter.',
           targetTab: 'wakelocks',
         };
-      case 'radio-config-hints':
+      }
+      case 'radio-config-hints': {
+        const steps: string[] = [];
+        if (bundle.deviceConfig?.has5gNr) {
+          steps.push('switch Preferred Network Type from 5G to LTE (4G) in SIM settings');
+        }
+        if (bundle.deviceConfig?.hasEmptyDsdsSlot) {
+          steps.push('disable the unused second SIM slot');
+        }
+        if (bundle.batteryStats.summary.cellularOosPct > 5) {
+          steps.push('enable Wi-Fi Calling or use Airplane Mode with Wi-Fi in weak-signal areas');
+        }
+        const actionStep =
+          steps.length > 0
+            ? `${steps[0][0].toUpperCase()}${steps[0].slice(1)}${steps.length > 1 ? `, and ${steps.slice(1).join(', ')}` : ''}.`
+            : f.recommendation;
         return {
           id: f.id,
           severity: f.severity,
           title: 'Cellular settings can be tuned for better battery',
           plainSummary: f.evidence,
-          actionStep:
-            'Switch Preferred Network Type from 5G to LTE (4G) in SIM settings, and disable any unused second SIM slot.',
+          actionStep,
           targetTab: bundle.deviceConfig ? 'gcm' : 'overview',
         };
+      }
       default:
         return {
           id: f.id,

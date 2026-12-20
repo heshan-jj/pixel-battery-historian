@@ -128,13 +128,28 @@ describe('App end-to-end smoke tests', () => {
     fireEvent.click(screen.getByRole('button', { name: 'While Asleep' }));
     expect(screen.getByRole('button', { name: 'While Asleep' })).toHaveAttribute('aria-pressed', 'true');
 
-    // Deep-link from an action card into Advanced View
+    // Deep-link from an action card into Advanced View and verify its exact targetTab is selected
     const inspectButtons = screen.getAllByRole('button', { name: /Inspect in Advanced View/i });
     expect(inspectButtons.length).toBeGreaterThanOrEqual(4);
     fireEvent.click(inspectButtons[0]);
 
     expect(screen.getByRole('button', { name: 'Advanced' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('tablist', { name: 'Forensics tabs' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Window Forensics' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('renders Statistical View cleanly with zero UIDs and no overnight window (no NaN)', () => {
+    const bundle = parseBundle([{ name: 'batterystats.txt', text: SYNTHETIC_BATTERYSTATS }]);
+    bundle.overnightWindow = null;
+    bundle.batteryStats.uids = [];
+    bundle.batteryStats.dailyIdle = [];
+    bundle.batteryStats.summary.cellularDrainMah = 0;
+    bundle.batteryStats.summary.wifiDrainMah = 0;
+
+    render(<App initialBundle={bundle} />);
+    expect(screen.getByText(/No per-app battery breakdown found/i)).toBeInTheDocument();
+    expect(screen.getByText(/No subsystem power breakdown available/i)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('NaN');
   });
 
   it('does not show Copied! when Clipboard API is unavailable and handles failing dropped entries', async () => {
