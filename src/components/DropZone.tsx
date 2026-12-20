@@ -3,6 +3,7 @@ import type { ChangeEvent, DragEvent, JSX } from 'react';
 
 export interface DropZoneProps {
   onFilesSelected: (files: Array<{ name: string; file: File }>) => void;
+  onLoadDemo?: () => void;
   loading: boolean;
   progress?: { pct: number; stage: string } | null;
   error?: string | null;
@@ -116,6 +117,7 @@ function toSelectedFiles(fileList: FileList | null): Array<{ name: string; file:
 /** Landing dropzone with single/multi-file/folder ingestion, progress bar, and ADB capture helper. */
 export function DropZone({
   onFilesSelected,
+  onLoadDemo,
   loading,
   progress,
   error,
@@ -230,13 +232,42 @@ export function DropZone({
     <div className="landing">
       <header className="hero">
         <span className="privacy-pill">100% client-side — Nothing leaves your browser</span>
-        <h1>Pixel Battery Historian</h1>
+        <h1>Understand what drains your phone battery</h1>
         <p>
-          Drop a raw <code>batterystats.txt</code> dump—or a full <code>battery-capture</code>{' '}
-          folder—to inspect battery &amp; fuel-gauge timelines, brush overnight idle drain, and run
-          automated wakelock and modem diagnostics.
+          Get a plain-English Statistical summary of your top battery drainers and overnight sleep
+          loss—or switch to Advanced View for full Battery Historian timelines and modem logs.
         </p>
+        {onLoadDemo ? (
+          <div className="demo-cta-row">
+            <button
+              type="button"
+              className="m3-btn m3-btn-tonal"
+              disabled={loading}
+              onClick={onLoadDemo}
+            >
+              Try Demo Report
+            </button>
+          </div>
+        ) : null}
       </header>
+
+      <div className="onboarding-steps" aria-label="Quick start steps">
+        <div className="onboarding-step">
+          <span className="onboarding-step-num">1</span>
+          <strong>Connect your phone</strong>
+          <span>Plug in via USB with USB Debugging enabled in Developer options.</span>
+        </div>
+        <div className="onboarding-step">
+          <span className="onboarding-step-num">2</span>
+          <strong>Grab the battery log</strong>
+          <span>Copy the 1-line command below to save logs into a local folder.</span>
+        </div>
+        <div className="onboarding-step">
+          <span className="onboarding-step-num">3</span>
+          <strong>Drop &amp; see what drains it</strong>
+          <span>Drag the folder here for instant plain-English &amp; timeline insights.</span>
+        </div>
+      </div>
 
       {dropError || error ? (
         <div className="alert-banner alert-critical" role="alert">
