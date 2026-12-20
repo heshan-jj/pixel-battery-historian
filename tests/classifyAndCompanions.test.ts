@@ -7,6 +7,14 @@ import {
 } from '../src/parsers/textUtils';
 import { classifyFile } from '../src/parsers/classifyFiles';
 import {
+  parseBattery,
+  parseDeviceConfig,
+  parseDeviceIdle,
+  parsePackages,
+  parsePower,
+  parseSensors,
+} from '../src/parsers/parseCompanions';
+import {
   SYNTHETIC_BATTERY,
   SYNTHETIC_BATTERYSTATS,
   SYNTHETIC_DEVICEIDLE,
@@ -94,5 +102,167 @@ describe('classifyFile', () => {
 
   it('returns unknown for unrecognized files', () => {
     expect(classifyFile('notes.txt', 'hello world\njust some random notes')).toBe('unknown');
+  });
+});
+
+describe('parsePackages', () => {
+  it('maps uid >= 10000 under both u0aN and numeric uid, deduplicated, with BOM+CRLF', () => {
+    const dup = withBomAndCrlf(
+      SYNTHETIC_PACKAGES + '\n    package:com.example.app uid:10456\n    package:com.android.phone uid:1001\n',
+    );
+    const map = parsePackages(dup);
+    expect(map['u0a456']).toEqual(['com.example.app']);
+    expect(map['10456']).toEqual(['com.example.app']);
+    expect(map['u0a285']).toEqual(['com.example.audio']);
+    expect(map['10285']).toEqual(['com.example.audio']);
+    expect(map['1001']).toEqual(['com.android.phone']);
+    expect(map['u0a-8999']).toBeUndefined();
+  });
+
+  it('returns empty map for empty input', () => {
+    expect(parsePackages('')).toEqual({});
+  });
+});
+
+describe('parseBattery', () => {
+  it('parses SYNTHETIC_BATTERY with BOM+CRLF', () => {
+    const data = parseBattery(withBomAndCrlf(SYNTHETIC_BATTERY));
+    expect(data).toEqual({
+      level: 20,
+      chargeCounterMah: 920,
+      voltageMv: 3903,
+      tempC: 33.7,
+      health: 'Good',
+      status: 'Charging',
+      plugged: 'None',
+    });
+  });
+
+  it('maps plugged sources, health codes, and status codes', () => {
+    expect(parseBattery('  USB powered: true\n  status: 3\n  health: 3\n')).toEqual({
+      plugged: 'USB',
+      status: 'Discharging',
+      health: 'Overheat',
+    });
+    expect(parseBattery('  AC powered: true\n  status: 4\n  health: 5\n')).toEqual({
+      plugged: 'AC',
+      status: 'Not charging',
+      health: 'Over voltage',
+    });
+    expect(parseBattery('  Wireless powered: true\n  status: 5\n  health: 7\n')).toEqual({
+      plugged: 'Wireless',
+      status: 'Full',
+      health: 'Cold',
+    });
+    expect(parseBattery('  Dock powered: true\n  health: 99\n')).toEqual({
+      plugged: 'Dock',
+      health: '99',
+    });
+    expect(parseBattery('')).toEqual({});
+  });
+});
+
+describe('parsePower', () => {
+  it('parses SYNTHETIC_POWER with BOM+CRLF', () => {
+    const data = parsePower(withBomAndCrlf(SYNTHETIC_POWER));
+    expect(data).toEqual({
+      wakefulness: 'Dozing',
+      wakeLocks: ["PARTIAL_WAKE_LOCK 'AudioMix' ACQ=-7h14m30s58ms (uid=10285 pid=1234)"],
+      suspendBlockers: [
+        { name: 'PowerManagerService.WakeLocks', refCount: 0 },
+        { name: 'PowerManagerService.Display', refCount: 0 },
+      ],
+    });
+  });
+
+  it('parses suspend blockers with trailing brackets and handles empty sections', () => {
+    const raw = [
+      'mWakefulness=Awake',
+      'Wake Locks: size=0',
+      'Suspend Blockers: size=1',
+      '  PowerManagerService.WakeLocks: ref count=2 []',
+    ].join('\n');
+    expect(parsePower(raw)).toEqual({
+      wakefulness: 'Awake',
+      wakeLocks: [],
+      suspendBlockers: [{ name: 'PowerManagerService.WakeLocks', refCount: 2 }],
+    });
+  });
+});
+
+describe('parseDeviceIdle', () => {
+  it('parses SYNTHETIC_DEVICEIDLE with BOM+CRLF', () => {
+    const data = parseDeviceIdle(withBomAndCrlf(SYNTHETIC_DEVICEIDLE));
+    expect(data).toEqual({
+      inactiveTimeout: '+30m0s0ms',
+      userWhitelist: ['com.example.social', 'com.example.app'],
+      idlingHistory: [
+        { state: 'deep-idle', offset: '-6h12m30s100ms', reason: 'no activity' },
+        { state: 'deep-maint', offset: '-4h10m00s000ms', reason: 'maintenance' },
+        { state: 'normal', offset: '-1h05m12s000ms', reason: 'screen on' },
+      ],
+    });
+  });
+
+  it('handles idlingHistory entries without reason and empty input', () => {
+    const raw = '  Idling history:\n    normal: -10m0s0ms\n';
+    expect(parseDeviceIdle(raw)).toEqual({
+      userWhitelist: [],
+      idlingHistory: [{ state: 'normal', offset: '-10m0s0ms' }],
+    });
+    expect(parseDeviceIdle('')).toEqual({ userWhitelist: [], idlingHistory: [] });
+  });
+});
+
+describe('parseDeviceConfig', () => {
+  it('parses SYNTHETIC_DEVICE_CONFIG with BOM+CRLF and detects 5G NR & empty DSDS slot', () => {
+    const data = parseDeviceConfig(withBomAndCrlf(SYNTHETIC_DEVICE_CONFIG));
+    expect(data.buildFingerprint).toBe(
+      'google/shiba/shiba:15/AP3A.241105.007/1234567:user/release-keys',
+    );
+    expect(data.operatorAlpha).toBe(',Carrier');
+    expect(data.networkType).toBe('Unknown,LTE');
+    expect(data.multisimConfig).toBe('dsds');
+    expect(data.preferredNetworkMode).toBe('27,27');
+    expect(data.has5gNr).toBe(true);
+    expect(data.hasEmptyDsdsSlot).toBe(true);
+    expect(data.wifiScanAlwaysEnabled).toBe(true);
+    expect(data.bleScanAlwaysEnabled).toBe(false);
+    expect(data.mobileDataAlwaysOn).toBe(true);
+    expect(data.privateDnsMode).toBe('opportunistic');
+    expect(data.dozeAlwaysOn).toBe(true);
+    expect(data.dozePulseOnPickUp).toBe(false);
+    expect(data.dozeTapGesture).toBe(true);
+    expect(data.adaptiveConnectivityEnabled).toBe(true);
+    expect(data.rawValues['preferred_network_mode']).toBe('27,27');
+  });
+
+  it('distinguishes preferred_network_mode=9,9 (non-5G) and non-empty DSDS, and ignores non-kv lines', () => {
+    const raw = [
+      '# comment=ignored',
+      'Some connectivity status line without kv',
+      'multisim_config=dsds',
+      'operator_alpha=CarrierA,CarrierB',
+      'network_type=LTE,LTE',
+      'preferred_network_mode=9,9',
+    ].join('\n');
+    const data = parseDeviceConfig(raw);
+    expect(data.has5gNr).toBe(false);
+    expect(data.hasEmptyDsdsSlot).toBe(false);
+    expect(data.rawValues['comment']).toBeUndefined();
+  });
+});
+
+describe('parseSensors', () => {
+  it('parses SYNTHETIC_SENSORS into numeric id -> name map with BOM+CRLF', () => {
+    const sensors = parseSensors(withBomAndCrlf(SYNTHETIC_SENSORS));
+    expect(sensors).toEqual({
+      [0x01010001]: 'ICM45631 Accelerometer',
+      [0x0101000e]: 'Significant Motion',
+    });
+  });
+
+  it('returns empty map for empty input', () => {
+    expect(parseSensors('')).toEqual({});
   });
 });
