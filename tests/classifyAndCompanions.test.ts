@@ -33,6 +33,9 @@ describe('textUtils', () => {
     expect(parseDurationMs('54002331ms')).toBe(54002331);
     expect(parseDurationMs('37m 1s 235ms')).toBe(2221235);
     expect(parseDurationMs('0ms')).toBe(0);
+    expect(parseDurationMs('+30m0s0ms')).toBe(1800000);
+    expect(parseDurationMs('-6h12m30s100ms')).toBe(22350100);
+    expect(parseDurationMs('100mAh')).toBe(0);
     expect(parseDurationMs('')).toBe(0);
   });
 

@@ -38,7 +38,7 @@ export function parseDurationMs(text: string): number {
   if (!text) return 0;
   let total = 0;
   let matched = false;
-  const regex = /(\d+(?:\.\d+)?)\s*(ms|d|h|m|s)\b/gi;
+  const regex = /(\d+(?:\.\d+)?)\s*(ms|d|h|m|s)(?![a-zA-Z])/gi;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(text)) !== null) {
     const value = Number(match[1]);
