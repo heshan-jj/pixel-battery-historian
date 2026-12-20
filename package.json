@@ -1,5 +1,5 @@
 {
-  "name": "pixel-battery-historian",
+  "name": "volttrace",
   "private": true,
   "version": "0.1.0",
   "type": "module",

@@ -232,7 +232,7 @@ export function DropZone({
     <div className="landing">
       <header className="hero">
         <span className="privacy-pill">100% client-side — Nothing leaves your browser</span>
-        <h1>Understand what drains your phone battery</h1>
+        <h1>Understand what drains your Android battery</h1>
         <p>
           Get a plain-English Statistical summary of your top battery drainers and overnight sleep
           loss—or switch to Advanced View for full Battery Historian timelines and modem logs.

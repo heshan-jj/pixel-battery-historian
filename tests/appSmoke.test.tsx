@@ -76,7 +76,7 @@ describe('App end-to-end smoke tests', () => {
   it('renders Material 3 landing screen with 3-step guide, Try Demo button, and toggleable ADB commands', () => {
     render(<App />);
 
-    expect(screen.getByText('Battery Insights')).toBeInTheDocument();
+    expect(screen.getByText('VoltTrace')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try Demo Report' })).toBeInTheDocument();
     expect(screen.getByText(/Drop ADB dump files or folder here/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Select file(s)' })).toBeInTheDocument();

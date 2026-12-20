@@ -265,8 +265,8 @@ export function App({ initialBundle, parseFilesOverride }: AppProps): JSX.Elemen
           <BatteryBrandIcon />
         </span>
         <div>
-          <div className="m3-brand-title">Battery Insights</div>
-          <div className="m3-brand-sub">Pixel Battery Historian · Client-side</div>
+          <div className="m3-brand-title">VoltTrace</div>
+          <div className="m3-brand-sub">Android Battery Historian · Client-side</div>
         </div>
       </div>
 
