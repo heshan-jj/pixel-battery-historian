@@ -11,6 +11,18 @@ VoltTrace turns raw Android `adb shell dumpsys` battery logs into two purpose-bu
 
 ---
 
+## Screenshots
+
+### Statistical View (Light & Dark Material 3)
+| Light Mode | Dark Mode |
+| --- | --- |
+| ![VoltTrace Statistical View — Light Mode](docs/screenshots/statistical-light.png) | ![VoltTrace Statistical View — Dark Mode](docs/screenshots/statistical-dark.png) |
+
+### Advanced View (Interactive Battery Historian Timeline)
+![VoltTrace Advanced View — Timeline & Forensics](docs/screenshots/advanced-view.png)
+
+---
+
 ## Two Views, One Report
 
 ### 1. Statistical View (Default — Plain English)
