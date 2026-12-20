@@ -121,6 +121,20 @@ export function AppsTab({ bundle }: AppsTabProps): JSX.Element {
   const arrow = (key: SortKey): string =>
     sortKey === key ? (sortDir === 'desc' ? ' ↓' : ' ↑') : '';
 
+  const sortAria = (key: SortKey): 'ascending' | 'descending' | 'none' =>
+    sortKey === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+
+  const columns: ReadonlyArray<{ key: SortKey; label: string; numeric?: boolean }> = [
+    { key: 'app', label: 'App / Package' },
+    { key: 'mah', label: 'mAh', numeric: true },
+    { key: 'mobile_radio', label: 'Mobile Radio', numeric: true },
+    { key: 'cpu', label: 'CPU', numeric: true },
+    { key: 'wakelock', label: 'Wakelock', numeric: true },
+    { key: 'media', label: 'Screen / Cam / Audio / GPU', numeric: true },
+    { key: 'mobileBytes', label: 'Mobile RX+TX', numeric: true },
+    { key: 'wifiBytes', label: 'Wi-Fi RX+TX', numeric: true },
+  ];
+
   const expandedSensors = useMemo(
     () => (expandedUid && bundle.sensors ? resolveSensorsForUid(expandedUid, bundle) : []),
     [bundle, expandedUid],
@@ -163,30 +177,22 @@ export function AppsTab({ bundle }: AppsTabProps): JSX.Element {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th className="sortable-th" onClick={() => toggleSort('app')}>
-                    App / Package{arrow('app')}
-                  </th>
-                  <th className="sortable-th num" onClick={() => toggleSort('mah')}>
-                    mAh{arrow('mah')}
-                  </th>
-                  <th className="sortable-th num" onClick={() => toggleSort('mobile_radio')}>
-                    Mobile Radio{arrow('mobile_radio')}
-                  </th>
-                  <th className="sortable-th num" onClick={() => toggleSort('cpu')}>
-                    CPU{arrow('cpu')}
-                  </th>
-                  <th className="sortable-th num" onClick={() => toggleSort('wakelock')}>
-                    Wakelock{arrow('wakelock')}
-                  </th>
-                  <th className="sortable-th num" onClick={() => toggleSort('media')}>
-                    Screen / Cam / Audio / GPU{arrow('media')}
-                  </th>
-                  <th className="sortable-th num" onClick={() => toggleSort('mobileBytes')}>
-                    Mobile RX+TX{arrow('mobileBytes')}
-                  </th>
-                  <th className="sortable-th num" onClick={() => toggleSort('wifiBytes')}>
-                    Wi-Fi RX+TX{arrow('wifiBytes')}
-                  </th>
+                  {columns.map((col) => (
+                    <th
+                      key={col.key}
+                      className={`sortable-th${col.numeric ? ' num' : ''}`}
+                      aria-sort={sortAria(col.key)}
+                    >
+                      <button
+                        type="button"
+                        className="sort-btn"
+                        onClick={() => toggleSort(col.key)}
+                      >
+                        {col.label}
+                        {arrow(col.key)}
+                      </button>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>

@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
+import { WindowForensicsTab } from '../src/components/WindowForensicsTab';
+import { computeWindowForensics } from '../src/analysis/windowForensics';
 import { parseBundle } from '../src/parsers/index';
 import {
   SYNTHETIC_BATTERY,
@@ -162,5 +164,77 @@ describe('App end-to-end smoke tests', () => {
 
     const alert = await waitFor(() => screen.getByRole('alert'));
     expect(alert).toHaveTextContent('No valid batterystats.txt found');
+  });
+
+  it('resets trace pagination on window change and exposes accessible sort buttons in AppsTab', () => {
+    const bundle = parseBundle(ALL_SYNTHETIC_FILES);
+    const makeLines = (count: number, tag: string) =>
+      Array.from({ length: count }, (_, i) => ({ ts: 1000 + i, level: 50, text: `${tag}-${i}` }));
+    const baseForensics = computeWindowForensics(
+      bundle,
+      bundle.batteryStats.history.startTs,
+      bundle.batteryStats.history.endTs,
+    );
+
+    const { rerender } = render(
+      <WindowForensicsTab
+        bundle={bundle}
+        forensics={{ ...baseForensics, startTs: 1000, endTs: 5000, traceLines: makeLines(1500, 'a') }}
+        source="brush"
+      />,
+    );
+
+    expect(screen.getByText('Page 1 / 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Page 3 / 3')).toBeInTheDocument();
+
+    // Changing window resets pagination to page 1.
+    rerender(
+      <WindowForensicsTab
+        bundle={bundle}
+        forensics={{ ...baseForensics, startTs: 2000, endTs: 6000, traceLines: makeLines(900, 'b') }}
+        source="brush"
+      />,
+    );
+    expect(screen.getByText('Page 1 / 2')).toBeInTheDocument();
+
+    // Same window shrinking from 3 pages (on page 3) to 2 pages clamps safePage; one Prev click hits Page 1 / 2.
+    rerender(
+      <WindowForensicsTab
+        bundle={bundle}
+        forensics={{ ...baseForensics, startTs: 2000, endTs: 6000, traceLines: makeLines(1500, 'b') }}
+        source="brush"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Page 3 / 3')).toBeInTheDocument();
+    rerender(
+      <WindowForensicsTab
+        bundle={bundle}
+        forensics={{ ...baseForensics, startTs: 2000, endTs: 6000, traceLines: makeLines(900, 'b') }}
+        source="brush"
+      />,
+    );
+    expect(screen.getByText('Page 2 / 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Prev' }));
+    expect(screen.getByText('Page 1 / 2')).toBeInTheDocument();
+
+    // Verify keyboard-operable sort button and aria-sort on AppsTab.
+    cleanup();
+    render(<App initialBundle={bundle} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Apps' }));
+
+    const mahHeader = screen.getByRole('columnheader', { name: /mAh/ });
+    const appHeader = screen.getByRole('columnheader', { name: /App \/ Package/ });
+    expect(mahHeader).toHaveAttribute('aria-sort', 'descending');
+    expect(appHeader).toHaveAttribute('aria-sort', 'none');
+
+    fireEvent.click(screen.getByRole('button', { name: /mAh/ }));
+    expect(mahHeader).toHaveAttribute('aria-sort', 'ascending');
+    fireEvent.click(screen.getByRole('button', { name: /App \/ Package/ }));
+    expect(appHeader).toHaveAttribute('aria-sort', 'ascending');
+    expect(mahHeader).toHaveAttribute('aria-sort', 'none');
   });
 });

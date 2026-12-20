@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { formatUid } from '../parsers/textUtils';
 import type { ParsedBundle, StateKey, WindowForensicsResult } from '../types/battery';
@@ -82,6 +82,10 @@ export function WindowForensicsTab({
 }: WindowForensicsTabProps): JSX.Element {
   const [traceQuery, setTraceQuery] = useState('');
   const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    setPage(0);
+  }, [forensics.startTs, forensics.endTs]);
 
   const filteredTrace = useMemo(() => {
     const q = traceQuery.trim().toLowerCase();
@@ -334,7 +338,7 @@ export function WindowForensicsTab({
               type="button"
               className="btn btn-sm"
               disabled={safePage === 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              onClick={() => setPage(Math.max(0, safePage - 1))}
             >
               Prev
             </button>
@@ -345,7 +349,7 @@ export function WindowForensicsTab({
               type="button"
               className="btn btn-sm"
               disabled={safePage >= totalPages - 1}
-              onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+              onClick={() => setPage(Math.min(totalPages - 1, safePage + 1))}
             >
               Next
             </button>
