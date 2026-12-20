@@ -357,8 +357,16 @@ describe('parseBundle', () => {
     expect(bundle.uidPackages.u0a153).toEqual(['com.example.cam']);
     expect(bundle.uidPackages.u0a291).toEqual(['com.example.social']);
     expect(bundle.gcm).toBeUndefined();
-    expect(bundle.overnightWindow).toBeNull();
-    expect(bundle.findings).toEqual([]);
+    expect(bundle.overnightWindow).toEqual({
+      start: Date.UTC(2026, 11, 20, 2, 5, 35, 754),
+      end: Date.UTC(2026, 11, 20, 8, 38, 10, 0),
+    });
+    expect(bundle.findings.map((f) => [f.id, f.severity])).toEqual([
+      ['high-idle-drain', 'critical'],
+      ['wifi-scan-waste', 'warning'],
+      ['stale-wakelock-timer', 'info'],
+      ['radio-config-hints', 'info'],
+    ]);
   });
 
   it('merges optional companions and prioritizes packages.txt entries first', () => {

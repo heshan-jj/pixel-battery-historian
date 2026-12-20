@@ -1,3 +1,5 @@
+import { runDiagnostics } from '../analysis/diagnostics';
+import { computeWindowForensics, detectOvernightWindow } from '../analysis/windowForensics';
 import type { DumpKind, ParsedBundle } from '../types/battery';
 import { classifyFile } from './classifyFiles';
 import { parseBatteryStats } from './parseBatteryStats';
@@ -90,6 +92,13 @@ export function parseBundle(
 
   const sensorsFile = byKind.get('sensors');
   if (sensorsFile) bundle.sensors = parseSensors(sensorsFile.text);
+
+  const overnightWindow = detectOvernightWindow(batteryStats.history);
+  bundle.overnightWindow = overnightWindow;
+  const overnightForensics = overnightWindow
+    ? computeWindowForensics(bundle, overnightWindow.start, overnightWindow.end)
+    : null;
+  bundle.findings = runDiagnostics(bundle, overnightForensics);
 
   return bundle;
 }
