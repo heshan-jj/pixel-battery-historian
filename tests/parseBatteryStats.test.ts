@@ -288,6 +288,63 @@ describe('parseBatteryStats', () => {
       },
     ]);
   });
+
+  it('ignores other parenthesized power sub-headers under Global and UID blocks', () => {
+    const snippet = `Statistics since last charge:
+  Estimated power use (mAh):
+    Global
+    mobile_radio: 1054 apps: 934
+      (on battery, screen on)
+      cpu: 999 apps: 999
+      mobile_radio: 888 apps: 888
+      wifi: 777 apps: 777
+      wakelock: 666 apps: 666
+      (on battery, screen off/doze)
+      cpu: 205 apps: 231 duration: 3h 22m 52s 35ms
+      mobile_radio: 514 apps: 468
+      wifi: 75.6 apps: 10.6
+      wakelock: 53.1 apps: 53.1 duration: 1h 51m 29s 132ms
+      (not on battery, screen on)
+      cpu: 111 apps: 111
+      mobile_radio: 222 apps: 222
+      wifi: 333 apps: 333
+      wakelock: 444 apps: 444
+      (not on battery, screen off/doze)
+      cpu: 12 apps: 12
+      mobile_radio: 34 apps: 34
+      wifi: 56 apps: 56
+      wakelock: 78 apps: 78
+    UID u0a456: 349
+      screen=23.8 cpu=49.1 mobile_radio=189 wifi=12.4 wakelock=34.1 (7h 4m 21s 415ms)
+      (on battery, screen on) screen=99 cpu=88 mobile_radio=77 wifi=66 wakelock=55
+      (on battery, screen off/doze) cpu=3.02 mobile_radio=92.7 wifi=2.1 wakelock=25.0 (6h 11m 8s 183ms)
+      (not on battery, screen on) screen=11 cpu=22 mobile_radio=33 wifi=44 wakelock=55
+      (not on battery, screen off/doze) cpu=1.5 mobile_radio=2.5 wifi=3.5 wakelock=4.5
+`;
+    const result = parseBatteryStats(snippet);
+    expect(result.summary.globalScreenOffCpuMah).toBe(205);
+    expect(result.summary.globalScreenOffMobileRadioMah).toBe(514);
+    expect(result.summary.globalScreenOffWifiMah).toBe(75.6);
+    expect(result.summary.globalScreenOffWakelockMah).toBe(53.1);
+
+    expect(result.uids).toHaveLength(1);
+    const uid = result.uids[0];
+    expect(uid.components.screen).toBe(23.8);
+    expect(uid.components.cpu).toBe(49.1);
+    expect(uid.components.mobile_radio).toBe(189);
+    expect(uid.components.wifi).toBe(12.4);
+    expect(uid.components.wakelock).toBe(34.1);
+    expect(uid.components.wakelockDurationMs).toBe(parseDurationMs('7h 4m 21s 415ms'));
+
+    expect(uid.screenOffMah).toBeCloseTo(122.82, 2);
+    expect(uid.screenOffComponents.cpu).toBeCloseTo(3.02, 2);
+    expect(uid.screenOffComponents.mobile_radio).toBeCloseTo(92.7, 2);
+    expect(uid.screenOffComponents.wifi).toBeCloseTo(2.1, 2);
+    expect(uid.screenOffComponents.wakelock).toBeCloseTo(25.0, 2);
+    expect(uid.screenOffComponents.wakelockDurationMs).toBe(
+      parseDurationMs('6h 11m 8s 183ms'),
+    );
+  });
 });
 
 describe('parseBundle', () => {

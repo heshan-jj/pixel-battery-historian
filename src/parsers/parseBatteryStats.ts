@@ -981,6 +981,8 @@ export function parseBatteryStats(
         if (inGlobalPower) {
           if (trimmed === '(on battery, screen off/doze)') {
             inGlobalScreenOff = true;
+          } else if (trimmed.startsWith('(')) {
+            inGlobalScreenOff = false;
           } else if (inGlobalScreenOff) {
             let m: RegExpMatchArray | null;
             if ((m = trimmed.match(/^cpu:\s*([\d.]+)/))) {
@@ -1002,7 +1004,7 @@ export function parseBatteryStats(
               body,
               currentPowerUid.screenOffComponents,
             );
-          } else if (trimmed.includes('=')) {
+          } else if (!trimmed.startsWith('(') && trimmed.includes('=')) {
             parsePowerComponents(trimmed, currentPowerUid.components);
           }
         }
