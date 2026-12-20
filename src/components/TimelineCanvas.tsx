@@ -700,15 +700,18 @@ export function TimelineCanvas({
     ctx.strokeRect(plotX + 0.5, topY + 0.5, plotW - 1, TOP_PANEL_H - 1);
   }, [appColorMap, chargeBounds, fullEnd, fullStart, history, isDegenerate, rightGutter, wakeMarkers]);
 
+  const drawRef = useRef<() => void>(draw);
+  drawRef.current = draw;
+
   const scheduleDraw = useCallback(() => {
     if (rafRef.current !== null) return;
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
-      draw();
+      drawRef.current();
     });
-  }, [draw]);
+  }, []);
 
-  // Reset viewport when history bounds change
+  // Reset viewport only when history bounds change
   useEffect(() => {
     const next = { start: fullStart, end: fullEnd };
     viewRef.current = next;
@@ -721,11 +724,10 @@ export function TimelineCanvas({
     scheduleDraw();
   }, [fullStart, fullEnd, scheduleDraw]);
 
-  // Redraw when props or view change
+  // Redraw when data or overlay props change without clobbering viewRef mid-drag
   useEffect(() => {
-    viewRef.current = view;
     scheduleDraw();
-  }, [view, brush, overnightWindow, scheduleDraw]);
+  }, [draw, brush, overnightWindow, scheduleDraw]);
 
   // Observe container width & track Shift key for cursor hint
   useEffect(() => {
@@ -776,7 +778,7 @@ export function TimelineCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const onWheel = (e: WheelEvent): void => {
-      if (isDegenerate) return;
+      if (isDegenerate || e.deltaY === 0) return;
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const plotW = Math.max(1, widthRef.current - LEFT_GUTTER - rightGutter);
@@ -1044,13 +1046,15 @@ export function TimelineCanvas({
                 </span>
               )}
             </div>
-            {tooltip.activeStates.length > 0 && (
+            {tooltip.activeStates.some((st) => st !== 'plugged') && (
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: tooltip.topApp ? 4 : 0 }}>
-                {tooltip.activeStates.map((st) => (
-                  <span key={st} className="badge">
-                    {STATE_LABELS[st]}
-                  </span>
-                ))}
+                {tooltip.activeStates
+                  .filter((st) => st !== 'plugged')
+                  .map((st) => (
+                    <span key={st} className="badge">
+                      {STATE_LABELS[st]}
+                    </span>
+                  ))}
               </div>
             )}
             {tooltip.topApp && (
