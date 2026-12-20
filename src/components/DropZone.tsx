@@ -124,6 +124,7 @@ export function DropZone({
   const [helperOpen, setHelperOpen] = useState(false);
   const [shellTab, setShellTab] = useState<ShellVariant>('powershell');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [dropError, setDropError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -138,6 +139,7 @@ export function DropZone({
   }, []);
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    setDropError(null);
     const selected = toSelectedFiles(event.target.files);
     event.target.value = '';
     if (selected.length > 0) {
@@ -181,13 +183,23 @@ export function DropZone({
       .filter((entry): entry is FileSystemEntry => entry !== null);
     const fallbackFiles = toSelectedFiles(event.dataTransfer.files);
 
+    setDropError(null);
     if (entries.length > 0) {
-      const collected = await Promise.all(entries.map((entry) => collectEntryFiles(entry)));
-      const flat = collected.flat();
-      if (flat.length > 0) {
-        onFilesSelected(flat);
+      try {
+        const collected = await Promise.all(entries.map((entry) => collectEntryFiles(entry)));
+        const flat = collected.flat();
+        if (flat.length > 0) {
+          onFilesSelected(flat);
+        }
+        return;
+      } catch {
+        if (fallbackFiles.length > 0) {
+          onFilesSelected(fallbackFiles);
+          return;
+        }
+        setDropError('Could not read dropped files. Please try Select file(s) or Select folder.');
+        return;
       }
-      return;
     }
 
     if (fallbackFiles.length > 0) {
@@ -196,8 +208,9 @@ export function DropZone({
   };
 
   const handleCopy = async (id: string, text: string): Promise<void> => {
+    if (!navigator.clipboard?.writeText) return;
     try {
-      await navigator.clipboard?.writeText(text);
+      await navigator.clipboard.writeText(text);
       setCopiedId(id);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
@@ -225,9 +238,9 @@ export function DropZone({
         </p>
       </header>
 
-      {error ? (
+      {dropError || error ? (
         <div className="alert-banner alert-critical" role="alert">
-          {error}
+          {dropError ?? error}
         </div>
       ) : null}
 
@@ -344,25 +357,27 @@ export function DropZone({
                 <h3 className="capture-section-title">
                   Full capture (recommended — creates <code>battery-capture/</code>)
                 </h3>
-                <div className="capture-tab-group" role="tablist" aria-label="Shell variant">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={shellTab === 'powershell'}
-                    className={`btn btn-sm${shellTab === 'powershell' ? ' active' : ''}`}
-                    onClick={() => setShellTab('powershell')}
-                  >
-                    PowerShell
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={shellTab === 'bash'}
-                    className={`btn btn-sm${shellTab === 'bash' ? ' active' : ''}`}
-                    onClick={() => setShellTab('bash')}
-                  >
-                    Bash
-                  </button>
+                <div className="capture-tab-group">
+                  <div className="capture-tab-group" role="tablist" aria-label="Shell variant">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={shellTab === 'powershell'}
+                      className={`btn btn-sm${shellTab === 'powershell' ? ' active' : ''}`}
+                      onClick={() => setShellTab('powershell')}
+                    >
+                      PowerShell
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={shellTab === 'bash'}
+                      className={`btn btn-sm${shellTab === 'bash' ? ' active' : ''}`}
+                      onClick={() => setShellTab('bash')}
+                    >
+                      Bash
+                    </button>
+                  </div>
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"

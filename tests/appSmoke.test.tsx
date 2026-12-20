@@ -89,6 +89,61 @@ describe('App end-to-end smoke tests', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Bash' }));
     expect(screen.getByText(/mkdir -p battery-capture/)).toBeInTheDocument();
+
+    // Ensure tablist contains only tab elements (Copy button lives outside tablist).
+    const tablist = screen.getByRole('tablist', { name: 'Shell variant' });
+    expect(Array.from(tablist.children).every((el) => el.getAttribute('role') === 'tab')).toBe(true);
+  });
+
+  it('does not show Copied! when Clipboard API is unavailable and handles failing dropped entries', async () => {
+    const clipboardDesc = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: /How to capture logs from your phone/i }));
+      const copyButtons = screen.getAllByRole('button', { name: 'Copy' });
+      fireEvent.click(copyButtons[0]);
+      await Promise.resolve();
+      expect(screen.queryByText('Copied!')).not.toBeInTheDocument();
+    } finally {
+      if (clipboardDesc) {
+        Object.defineProperty(navigator, 'clipboard', clipboardDesc);
+      } else {
+        delete (navigator as unknown as { clipboard?: unknown }).clipboard;
+      }
+    }
+
+    const dropzone = screen.getByText(/Drop ADB dump files or folder here/i).closest('.dropzone')!;
+    const failingEntry = {
+      isFile: true,
+      isDirectory: false,
+      file: (_ok: (f: File) => void, fail: (e: Error) => void) => fail(new Error('read denied')),
+    };
+
+    // No fallback files: surfaces alert banner instead of unhandled rejection.
+    fireEvent.drop(dropzone, {
+      dataTransfer: {
+        items: [{ webkitGetAsEntry: () => failingEntry }],
+        files: [],
+      },
+    });
+    const alert = await waitFor(() => screen.getByRole('alert'));
+    expect(alert).toHaveTextContent('Could not read dropped files');
+
+    // Fallback files present: falls back to dataTransfer.files.
+    const badFile = new File(['not a batterystats dump'], 'random.txt', { type: 'text/plain' });
+    Object.defineProperty(badFile, 'text', {
+      value: () => Promise.resolve('not a batterystats dump'),
+    });
+    fireEvent.drop(dropzone, {
+      dataTransfer: {
+        items: [{ webkitGetAsEntry: () => failingEntry }],
+        files: [badFile],
+      },
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('No valid batterystats.txt found');
+    });
   });
 
   it('degrades gracefully for single-file batterystats.txt bundle', () => {
@@ -125,16 +180,19 @@ describe('App end-to-end smoke tests', () => {
     const bundle = parseBundle(ALL_SYNTHETIC_FILES);
     render(<App initialBundle={bundle} />);
 
-    // Overview KPIs & findings
+    // Overview KPIs, daily bar track wrapper, & findings
     expect(screen.getByText('4178 mAh')).toBeInTheDocument();
     expect(screen.getByText('4738 mAh')).toBeInTheDocument();
     expect(screen.getByText('916 mAh / 102 mAh')).toBeInTheDocument();
+    expect(document.querySelector('.daily-bar-track > .daily-bar')).toBeInTheDocument();
     expect(screen.getByText('Stale BatteryStats wakelock timer leak')).toBeInTheDocument();
     expect(screen.getByText('Radio and SIM configuration hints')).toBeInTheDocument();
 
-    // Window Forensics tab verifies cp2ap/GCM_READ counts & trace viewer
+    // Window Forensics tab verifies cp2ap/GCM_READ counts, non-UTC labels, & trace viewer
     fireEvent.click(screen.getByRole('tab', { name: 'Window Forensics' }));
     expect(screen.getByText('Auto-detected overnight idle')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Time' })).toBeInTheDocument();
+    expect(screen.queryByText(/\bUTC\b/)).not.toBeInTheDocument();
     expect(screen.getByText(/1 wakes/)).toBeInTheDocument();
     expect(screen.getByText(/1 locks/)).toBeInTheDocument();
     expect(screen.getByLabelText('Search raw event trace')).toBeInTheDocument();

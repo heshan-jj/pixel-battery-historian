@@ -111,7 +111,7 @@ export function WindowForensicsTab({
           <span className="brush-badge">{SOURCE_LABELS[source]}</span>
         </div>
         <p className="finding-rec mono" style={{ marginBottom: 12 }}>
-          {formatTs(forensics.startTs, true)} &rarr; {formatTs(forensics.endTs, true)} UTC
+          {formatTs(forensics.startTs, true)} &rarr; {formatTs(forensics.endTs, true)}
         </p>
         <div className="kpi-grid">
           <div className="kpi-card">
@@ -307,7 +307,7 @@ export function WindowForensicsTab({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>UTC Time</th>
+                  <th>Time</th>
                   <th className="num">Lvl</th>
                   <th>Event</th>
                 </tr>

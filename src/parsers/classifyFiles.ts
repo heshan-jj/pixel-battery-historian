@@ -22,7 +22,7 @@ export function classifyFile(filename: string, headText: string): DumpKind {
   const head = normalizeText(headText);
 
   if (
-    head.includes('Battery History [Format:') ||
+    /Battery History\s*[\[(]/.test(head) ||
     head.includes('Statistics since last charge:') ||
     head.includes('Discharge step durations:') ||
     (head.includes('Daily stats:') && head.includes('Daily from ')) ||

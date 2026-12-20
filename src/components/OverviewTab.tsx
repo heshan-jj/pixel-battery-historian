@@ -138,10 +138,12 @@ export function OverviewTab({ bundle, overnightForensics }: OverviewTabProps): J
                     title={`${day.from} → ${day.to}: ${day.idlePctPerHour.toFixed(2)}%/hr (${formatDuration(day.idleDurationMs)})`}
                   >
                     <span className="daily-bar-val">{day.idlePctPerHour.toFixed(2)}</span>
-                    <div
-                      className={`daily-bar${high ? ' high' : ''}`}
-                      style={{ height: `${heightPct}%` }}
-                    />
+                    <div className="daily-bar-track">
+                      <div
+                        className={`daily-bar${high ? ' high' : ''}`}
+                        style={{ height: `${heightPct}%` }}
+                      />
+                    </div>
                   </div>
                 );
               })}

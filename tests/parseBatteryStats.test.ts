@@ -153,6 +153,18 @@ describe('parseBatteryStats', () => {
     expect(result.scrapedUidPackages.u0a500).toEqual(['com.whatsapp']);
   });
 
+  it('anchors Format 1 offsets without TIME:/RESET:TIME: at 0 (relative < 1e11)', () => {
+    const dump = `Battery History (10% used, 40KB used of 4096KB):
+  0 (1) 080 +running
+  +1h0m0s0ms (2) 075 -running
+`;
+    const result = parseBatteryStats(dump);
+    expect(result.history.startTs).toBe(0);
+    expect(result.history.endTs).toBe(3_600_000);
+    expect(result.history.endTs).toBeLessThan(1e11);
+    expect(result.history.traceLines.map((l) => l.ts)).toEqual([0, 3_600_000]);
+  });
+
   it('parses Daily stats idle discharge duration and %/hr rate', () => {
     const result = parseBatteryStats(SYNTHETIC_BATTERYSTATS);
     expect(result.dailyIdle).toHaveLength(1);
@@ -370,7 +382,7 @@ describe('parseBundle', () => {
   });
 
   it('merges optional companions and prioritizes packages.txt entries first', () => {
-    const customPackages = `${SYNTHETIC_PACKAGES}\n    package:com.priority.app uid:10456\n`;
+    const customPackages = `    package:com.priority.app uid:10456\n${SYNTHETIC_PACKAGES}`;
     const bundle = parseBundle([
       { name: 'renamed-a.txt', text: SYNTHETIC_BATTERYSTATS },
       { name: 'renamed-b.txt', text: customPackages },
@@ -382,7 +394,7 @@ describe('parseBundle', () => {
       { name: 'renamed-h.txt', text: SYNTHETIC_SENSORS },
     ]);
 
-    expect(bundle.uidPackages.u0a456).toEqual(['com.example.app', 'com.priority.app']);
+    expect(bundle.uidPackages.u0a456).toEqual(['com.priority.app', 'com.example.app']);
     expect(bundle.uidPackages.u0a285).toEqual(['com.example.audio']);
     expect(bundle.gcm?.connectedEndpoint).toBe('mtalk.google.com/2001:db8::bc,port=5228');
     expect(bundle.deviceIdle?.inactiveTimeout).toBe('+30m0s0ms');

@@ -715,7 +715,8 @@ export function parseBatteryStats(
       return;
     }
 
-    const baseMs = format1AnchorMs ?? Date.UTC(currentYear, 0, 1, 0, 0, 0, 0);
+    // Anchor unanchored Format-1 offsets at 0 so formatTs renders +HH:MM:SS elapsed times.
+    const baseMs = format1AnchorMs ?? 0;
     const ts = baseMs + offsetMs;
     recordTimestamp(ts);
 

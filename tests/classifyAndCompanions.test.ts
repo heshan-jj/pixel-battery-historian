@@ -100,6 +100,11 @@ describe('classifyFile', () => {
     expect(classifyFile('sensors.txt', '')).toBe('sensors');
   });
 
+  it('classifies a renamed Format-1 batterystats dump without [Format:', () => {
+    const dump = 'Battery History (10% used, 40KB used of 4096KB):\n  0 (1) 080 +running\n';
+    expect(classifyFile('renamed-f1.txt', dump)).toBe('batterystats');
+  });
+
   it('returns unknown for unrecognized files', () => {
     expect(classifyFile('notes.txt', 'hello world\njust some random notes')).toBe('unknown');
   });
