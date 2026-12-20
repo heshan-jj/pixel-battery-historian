@@ -21,7 +21,77 @@ export interface TimelineCanvasProps {
   overnightWindow: Interval | null;
   brush: Interval | null;
   onBrushChange: (brush: Interval | null) => void;
+  theme?: 'light' | 'dark';
 }
+
+interface CanvasPalette {
+  bg: string;
+  panelBg: string;
+  laneEven: string;
+  laneOdd: string;
+  gridLine: string;
+  laneBorder: string;
+  axisLine: string;
+  plotBorder: string;
+  textPrimary: string;
+  textMuted: string;
+  batteryStroke: string;
+  chargeStroke: string;
+  pluggedFill: string;
+  overnightFill: string;
+  overnightStroke: string;
+  overnightText: string;
+  brushFill: string;
+  brushStroke: string;
+  crosshair: string;
+  wakeColors: [string, string, string];
+}
+
+const DARK_PALETTE: CanvasPalette = {
+  bg: '#111318',
+  panelBg: '#191c22',
+  laneEven: '#191c22',
+  laneOdd: '#1f222a',
+  gridLine: 'rgba(68, 71, 79, 0.7)',
+  laneBorder: 'rgba(68, 71, 79, 0.45)',
+  axisLine: 'rgba(68, 71, 79, 0.9)',
+  plotBorder: '#44474f',
+  textPrimary: '#e2e2e9',
+  textMuted: '#c4c6d0',
+  batteryStroke: '#adc6ff',
+  chargeStroke: '#fbbf24',
+  pluggedFill: 'rgba(74, 222, 128, 0.14)',
+  overnightFill: 'rgba(74, 222, 128, 0.07)',
+  overnightStroke: 'rgba(74, 222, 128, 0.75)',
+  overnightText: '#4ade80',
+  brushFill: 'rgba(173, 198, 255, 0.18)',
+  brushStroke: '#adc6ff',
+  crosshair: 'rgba(226, 226, 233, 0.5)',
+  wakeColors: ['rgba(148, 163, 184, 0.45)', '#c084fc', '#f87171'],
+};
+
+const LIGHT_PALETTE: CanvasPalette = {
+  bg: '#f2f3fa',
+  panelBg: '#ffffff',
+  laneEven: '#ffffff',
+  laneOdd: '#f5f6fc',
+  gridLine: 'rgba(196, 198, 208, 0.75)',
+  laneBorder: 'rgba(196, 198, 208, 0.55)',
+  axisLine: '#c4c6d0',
+  plotBorder: '#c4c6d0',
+  textPrimary: '#191c22',
+  textMuted: '#44474f',
+  batteryStroke: '#1a56db',
+  chargeStroke: '#d97706',
+  pluggedFill: 'rgba(21, 128, 61, 0.12)',
+  overnightFill: 'rgba(21, 128, 61, 0.06)',
+  overnightStroke: 'rgba(21, 128, 61, 0.75)',
+  overnightText: '#15803d',
+  brushFill: 'rgba(26, 86, 219, 0.14)',
+  brushStroke: '#1a56db',
+  crosshair: 'rgba(25, 28, 34, 0.45)',
+  wakeColors: ['rgba(100, 116, 139, 0.45)', '#7c3aed', '#dc2626'],
+};
 
 type InteractionMode = 'pan' | 'brush';
 
@@ -259,6 +329,7 @@ export function TimelineCanvas({
   overnightWindow,
   brush,
   onBrushChange,
+  theme = 'dark',
 }: TimelineCanvasProps): JSX.Element {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -343,8 +414,10 @@ export function TimelineCanvas({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssWidth, TOTAL_H);
 
+    const pal = theme === 'light' ? LIGHT_PALETTE : DARK_PALETTE;
+
     // Background
-    ctx.fillStyle = '#0b0f14';
+    ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, cssWidth, TOTAL_H);
 
     const plotX = LEFT_GUTTER;
@@ -354,7 +427,7 @@ export function TimelineCanvas({
     const lanesBottom = lanesTop + LANE_COUNT * LANE_H;
 
     // Top panel frame & horizontal gridlines (0, 25, 50, 75, 100%)
-    ctx.fillStyle = '#0f151d';
+    ctx.fillStyle = pal.panelBg;
     ctx.fillRect(plotX, topY, plotW, TOP_PANEL_H);
 
     ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
@@ -362,34 +435,34 @@ export function TimelineCanvas({
 
     for (const pct of [0, 25, 50, 75, 100]) {
       const y = topY + TOP_PANEL_H - (pct / 100) * TOP_PANEL_H;
-      ctx.strokeStyle = 'rgba(38, 50, 68, 0.7)';
+      ctx.strokeStyle = pal.gridLine;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(plotX, Math.round(y) + 0.5);
       ctx.lineTo(plotX + plotW, Math.round(y) + 0.5);
       ctx.stroke();
 
-      ctx.fillStyle = '#8b9bb0';
+      ctx.fillStyle = pal.textMuted;
       ctx.textAlign = 'right';
       ctx.fillText(`${pct}%`, plotX - 8, y);
     }
 
     // Left gutter label for top panel
-    ctx.fillStyle = '#e6edf3';
+    ctx.fillStyle = pal.textPrimary;
     ctx.font = '600 11px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('Battery %', 10, topY + 14);
     if (chargeBounds) {
-      ctx.fillStyle = '#f59e0b';
+      ctx.fillStyle = pal.chargeStroke;
       ctx.fillText('Charge mAh', 10, topY + 30);
     }
 
     // Swimlane backgrounds and labels
     for (let i = 0; i < LANE_COUNT; i++) {
       const y = lanesTop + i * LANE_H;
-      ctx.fillStyle = i % 2 === 0 ? '#0f151d' : '#121923';
+      ctx.fillStyle = i % 2 === 0 ? pal.laneEven : pal.laneOdd;
       ctx.fillRect(plotX, y, plotW, LANE_H);
-      ctx.strokeStyle = 'rgba(38, 50, 68, 0.45)';
+      ctx.strokeStyle = pal.laneBorder;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(plotX, y + LANE_H - 0.5);
@@ -397,7 +470,7 @@ export function TimelineCanvas({
       ctx.stroke();
 
       const label = i < STATE_LANES.length ? STATE_LANES[i].label : i === 7 ? 'Top App' : 'Wakeups';
-      ctx.fillStyle = '#8b9bb0';
+      ctx.fillStyle = pal.textMuted;
       ctx.font = '11px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -408,7 +481,7 @@ export function TimelineCanvas({
     const spanMs = viewEnd - viewStart;
 
     if (isDegenerate || spanMs <= 0 || !Number.isFinite(spanMs)) {
-      ctx.fillStyle = '#8b9bb0';
+      ctx.fillStyle = pal.textMuted;
       ctx.font = '13px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -421,7 +494,7 @@ export function TimelineCanvas({
       const { min, max } = chargeBounds;
       const mid = (min + max) / 2;
       ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      ctx.fillStyle = '#f59e0b';
+      ctx.fillStyle = pal.chargeStroke;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${Math.round(max)}`, plotX + plotW + 6, topY + 6);
@@ -437,7 +510,7 @@ export function TimelineCanvas({
     // Plugged (charging) translucent green shading in top panel
     const pluggedIvs = history.intervals.plugged;
     if (pluggedIvs.length > 0) {
-      ctx.fillStyle = 'rgba(34, 197, 94, 0.14)';
+      ctx.fillStyle = pal.pluggedFill;
       let idx = lowerBound(pluggedIvs, viewStart, (iv) => iv.end);
       let lastX = plotX;
       while (idx < pluggedIvs.length && pluggedIvs[idx].start < viewEnd) {
@@ -455,14 +528,14 @@ export function TimelineCanvas({
 
     // Battery % curve
     if (history.samples.length === 0) {
-      ctx.fillStyle = '#8b9bb0';
+      ctx.fillStyle = pal.textMuted;
       ctx.font = '13px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('No battery level samples in dump', plotX + plotW / 2, topY + TOP_PANEL_H / 2);
     } else {
-      ctx.strokeStyle = '#38bdf8';
-      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = pal.batteryStroke;
+      ctx.fillStyle = pal.batteryStroke;
       ctx.lineWidth = 2;
       ctx.setLineDash([]);
       drawSampleCurve(
@@ -480,8 +553,8 @@ export function TimelineCanvas({
       if (chargeBounds) {
         const cMin = chargeBounds.min;
         const cSpan = chargeBounds.max - cMin;
-        ctx.strokeStyle = '#f59e0b';
-        ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = pal.chargeStroke;
+        ctx.fillStyle = pal.chargeStroke;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([5, 3]);
         drawSampleCurve(
@@ -572,7 +645,7 @@ export function TimelineCanvas({
       const endIdx = upperBound(wakeMarkers, viewEnd, (m) => m.ts);
 
       const seenCols = [new Set<number>(), new Set<number>(), new Set<number>()];
-      const colors = ['rgba(148, 163, 184, 0.45)', '#a78bfa', '#ef4444'];
+      const colors = pal.wakeColors;
 
       // Draw low priority first so rtc-alarm0 and cp2ap_wakeup stay visible on top.
       for (let i = startIdx; i < endIdx; i++) {
@@ -599,10 +672,10 @@ export function TimelineCanvas({
       if (ox2 > plotX && ox1 < plotX + plotW) {
         const left = Math.max(plotX, ox1);
         const right = Math.min(plotX + plotW, ox2);
-        ctx.fillStyle = 'rgba(34, 197, 94, 0.05)';
+        ctx.fillStyle = pal.overnightFill;
         ctx.fillRect(left, topY, Math.max(0, right - left), lanesBottom - topY);
 
-        ctx.strokeStyle = 'rgba(34, 197, 94, 0.75)';
+        ctx.strokeStyle = pal.overnightStroke;
         ctx.lineWidth = 1;
         ctx.setLineDash([4, 4]);
         if (ox1 >= plotX && ox1 <= plotX + plotW) {
@@ -620,7 +693,7 @@ export function TimelineCanvas({
         ctx.setLineDash([]);
 
         if (right - left >= 38) {
-          ctx.fillStyle = 'rgba(34, 197, 94, 0.9)';
+          ctx.fillStyle = pal.overnightText;
           ctx.font = '600 10px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
@@ -636,10 +709,10 @@ export function TimelineCanvas({
       if (bx2 >= plotX && bx1 <= plotX + plotW) {
         const left = Math.max(plotX, bx1);
         const right = Math.min(plotX + plotW, bx2);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.fillStyle = pal.brushFill;
         ctx.fillRect(left, topY, Math.max(1, right - left), lanesBottom - topY);
 
-        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeStyle = pal.brushStroke;
         ctx.lineWidth = 1;
         if (bx1 >= plotX && bx1 <= plotX + plotW) {
           ctx.beginPath();
@@ -659,7 +732,7 @@ export function TimelineCanvas({
     // Hover vertical crosshair
     const hx = hoverXRef.current;
     if (hx !== null && hx >= plotX && hx <= plotX + plotW) {
-      ctx.strokeStyle = 'rgba(230, 237, 243, 0.5)';
+      ctx.strokeStyle = pal.crosshair;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(Math.round(hx) + 0.5, topY);
@@ -673,8 +746,8 @@ export function TimelineCanvas({
     const stepMs = chooseTickStep(spanMs, plotW);
     const showDate = fullEnd - fullStart > DAY_MS;
     const firstTick = Math.ceil(viewStart / stepMs) * stepMs;
-    ctx.strokeStyle = 'rgba(38, 50, 68, 0.9)';
-    ctx.fillStyle = '#8b9bb0';
+    ctx.strokeStyle = pal.axisLine;
+    ctx.fillStyle = pal.textMuted;
     ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -695,10 +768,10 @@ export function TimelineCanvas({
     }
 
     // Border around plot area
-    ctx.strokeStyle = '#263244';
+    ctx.strokeStyle = pal.plotBorder;
     ctx.lineWidth = 1;
     ctx.strokeRect(plotX + 0.5, topY + 0.5, plotW - 1, TOP_PANEL_H - 1);
-  }, [appColorMap, chargeBounds, fullEnd, fullStart, history, isDegenerate, rightGutter, wakeMarkers]);
+  }, [appColorMap, chargeBounds, fullEnd, fullStart, history, isDegenerate, rightGutter, theme, wakeMarkers]);
 
   const drawRef = useRef<() => void>(draw);
   drawRef.current = draw;
