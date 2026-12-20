@@ -57,6 +57,8 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  window.localStorage?.clear();
+  delete document.documentElement.dataset.theme;
 });
 
 const ALL_SYNTHETIC_FILES = [
@@ -71,10 +73,11 @@ const ALL_SYNTHETIC_FILES = [
 ];
 
 describe('App end-to-end smoke tests', () => {
-  it('renders landing screen with dropzone, buttons, and toggleable ADB commands', () => {
+  it('renders Material 3 landing screen with 3-step guide, Try Demo button, and toggleable ADB commands', () => {
     render(<App />);
 
-    expect(screen.getByText('Pixel Battery Historian')).toBeInTheDocument();
+    expect(screen.getByText('Battery Insights')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try Demo Report' })).toBeInTheDocument();
     expect(screen.getByText(/Drop ADB dump files or folder here/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Select file(s)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Select folder' })).toBeInTheDocument();
@@ -93,6 +96,45 @@ describe('App end-to-end smoke tests', () => {
     // Ensure tablist contains only tab elements (Copy button lives outside tablist).
     const tablist = screen.getByRole('tablist', { name: 'Shell variant' });
     expect(Array.from(tablist.children).every((el) => el.getAttribute('role') === 'tab')).toBe(true);
+  });
+
+  it('toggles Material 3 light and dark themes cleanly even without matchMedia', () => {
+    render(<App />);
+    expect(document.documentElement.dataset.theme).toBe('light');
+
+    const themeBtn = screen.getByRole('button', { name: 'Toggle color theme' });
+    fireEvent.click(themeBtn);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem('pbh-theme')).toBe('dark');
+
+    fireEvent.click(themeBtn);
+    expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('loads Try Demo Report into Statistical View and deep-links to Advanced View tabs', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try Demo Report' }));
+
+    // Opens in Statistical View by default
+    expect(screen.getByRole('button', { name: 'Statistical' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('What Used Your Battery Most')).toBeInTheDocument();
+    expect(screen.getByText('Where Power Went')).toBeInTheDocument();
+    expect(screen.getByText('Instagram')).toBeInTheDocument();
+    expect(screen.getByText('TikTok')).toBeInTheDocument();
+    expect(screen.getByText('WhatsApp')).toBeInTheDocument();
+    expect(screen.getByText('Top Things to Fix')).toBeInTheDocument();
+
+    // Toggle While Asleep filter on top drainers
+    fireEvent.click(screen.getByRole('button', { name: 'While Asleep' }));
+    expect(screen.getByRole('button', { name: 'While Asleep' })).toHaveAttribute('aria-pressed', 'true');
+
+    // Deep-link from an action card into Advanced View
+    const inspectButtons = screen.getAllByRole('button', { name: /Inspect in Advanced View/i });
+    expect(inspectButtons.length).toBeGreaterThanOrEqual(4);
+    fireEvent.click(inspectButtons[0]);
+
+    expect(screen.getByRole('button', { name: 'Advanced' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('tablist', { name: 'Forensics tabs' })).toBeInTheDocument();
   });
 
   it('does not show Copied! when Clipboard API is unavailable and handles failing dropped entries', async () => {
@@ -146,9 +188,16 @@ describe('App end-to-end smoke tests', () => {
     });
   });
 
-  it('degrades gracefully for single-file batterystats.txt bundle', () => {
+  it('degrades gracefully for single-file batterystats.txt bundle across Statistical and Advanced views', () => {
     const bundle = parseBundle([{ name: 'batterystats.txt', text: SYNTHETIC_BATTERYSTATS }]);
     render(<App initialBundle={bundle} />);
+
+    // Default Statistical View renders without NaN
+    expect(screen.getByText('What Used Your Battery Most')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('NaN');
+
+    // Switch to Advanced View
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
 
     // Overview findings include stale AudioMix info finding
     expect(screen.getByText('Stale BatteryStats wakelock timer leak')).toBeInTheDocument();
@@ -176,9 +225,15 @@ describe('App end-to-end smoke tests', () => {
     expect(screen.getByText((_, el) => el?.textContent === 'Drop sensors.txt to unlock this section.')).toBeInTheDocument();
   });
 
-  it('renders full 8-file bundle across Overview, Window Forensics, and GCM & System tabs', () => {
+  it('renders full 8-file bundle across Statistical View and all Advanced tabs', () => {
     const bundle = parseBundle(ALL_SYNTHETIC_FILES);
     render(<App initialBundle={bundle} />);
+
+    // Default Statistical View has proportional daily bar track wrapper
+    expect(document.querySelector('.daily-bar-track > .daily-bar')).toBeInTheDocument();
+
+    // Switch to Advanced View
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
 
     // Overview KPIs, daily bar track wrapper, & findings
     expect(screen.getByText('4178 mAh')).toBeInTheDocument();
@@ -202,7 +257,6 @@ describe('App end-to-end smoke tests', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'GCM & System' }));
     expect(screen.getByText('com.example.cam')).toBeInTheDocument();
     expect(screen.getByText('HEARTBEAT_ACK_TIMEOUT')).toBeInTheDocument();
-    // Synthetic deviceidle fixture whitelists com.example.social and com.example.app
     expect(screen.getByText('com.example.social')).toBeInTheDocument();
     expect(screen.getByText('com.example.app')).toBeInTheDocument();
     expect(screen.getByText('PowerManagerService.WakeLocks')).toBeInTheDocument();
@@ -282,6 +336,7 @@ describe('App end-to-end smoke tests', () => {
     // Verify keyboard-operable sort button and aria-sort on AppsTab.
     cleanup();
     render(<App initialBundle={bundle} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Apps' }));
 
     const mahHeader = screen.getByRole('columnheader', { name: /mAh/ });
