@@ -2,10 +2,13 @@
 
 **Client-side Android Battery Historian & plain-English battery insights — built with Material 3.**
 
+[![Live App](https://img.shields.io/badge/Live%20App-volttrace--app.vercel.app-000000?logo=vercel)](https://volttrace-app.vercel.app)
 ![100% Client-Side](https://img.shields.io/badge/Privacy-100%25%20Client--Side-15803d)
 ![Material 3](https://img.shields.io/badge/UI-Material%203%20(Light%20%26%20Dark)-1a56db)
 ![React + TypeScript](https://img.shields.io/badge/Stack-React%2019%20%2B%20TypeScript%20%2B%20Vite-3178c6)
 ![Zero Runtime Chart Deps](https://img.shields.io/badge/Dependencies-React%20Only-535e78)
+
+**Try it online:** [https://volttrace-app.vercel.app](https://volttrace-app.vercel.app) — click **Try Demo Report** or drop your own Android ADB battery logs (everything runs locally in your browser).
 
 VoltTrace turns raw Android `adb shell dumpsys` battery logs into two purpose-built views so anyone — from everyday users to Android engineers — can see what is draining their battery in seconds. Works with **any Android phone via ADB** (tested on Google Pixel).
 
